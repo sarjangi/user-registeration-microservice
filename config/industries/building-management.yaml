@@ -1,0 +1,7 @@
+name: building_management
+fields:
+  - name: building_id
+    type: string
+    required: true
+  - name: floor_count
+    type: integer

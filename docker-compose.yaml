@@ -1,0 +1,112 @@
+services:
+  kafka:
+    image: apache/kafka:3.7.0
+    networks:
+      - kafka-network
+    environment:
+      KAFKA_ENABLE_KRAFT: "yes"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: "controller,broker"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+        # Listeners Configuration
+      KAFKA_LISTENERS: >
+        INTERNAL://0.0.0.0:9092,
+        EXTERNAL://0.0.0.0:29092,
+        CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: >
+        INTERNAL://kafka:9092,
+        EXTERNAL://localhost:29092  
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: >
+        CONTROLLER:PLAINTEXT,
+        INTERNAL:PLAINTEXT,
+        EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_LOG_DIRS: "/tmp/kraft-combined-logs"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 3000
+      KAFKA_GROUP_MIN_SESSION_TIMEOUT_MS: 6000
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 10s
+      timeout: 20s
+      retries: 10
+      start_period: 180s
+    ports:
+      - "29092:29092"  # External access
+      - "9092:9092"    # Internal broker
+      - "9093:9093"    # Controller port
+    depends_on:
+      - mongodb
+  kafka-init:
+    image: apache/kafka:3.7.0
+    command: >
+      bash -c "
+        echo 'Waiting for Kafka...';
+        until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list; do sleep 5; done;
+        /opt/kafka/bin/kafka-topics.sh --create --if-not-exists --bootstrap-server kafka:9092 --topic verification_requests --partitions 3 --replication-factor 1 --config retention.ms=604800000;
+
+        /opt/kafka/bin/kafka-topics.sh --create --if-not-exists --bootstrap-server kafka:9092 --topic verification_results --partitions 3 --replication-factor 1;
+
+        /opt/kafka/bin/kafka-topics.sh --create --if-not-exists --bootstrap-server kafka:9092 --topic verification_status_update --partitions 3 --replication-factor 1
+      "
+    networks:
+      - kafka-network
+    depends_on:
+      kafka:
+        condition: service_healthy
+# Add to docker-compose.yml
+  akhq:
+    image: tchiotludo/akhq:latest
+    networks:
+      - kafka-network
+    environment:
+      AKHQ_CONFIGURATION: |
+        akhq:
+          connections:
+            kafka:
+              properties:
+                bootstrap.servers: "kafka:9092"                       
+              options:
+                security.protocol: "PLAINTEXT"
+              deserializers:
+                value.deserializer: "org.apache.kafka.common.serialization.StringDeserializer"  # For String values
+                # OR for JSON:
+                # value.deserializer: "org.apache.kafka.connect.json.JsonDeserializer"
+    ports:
+      - "8080:8080"
+    depends_on:
+      - kafka
+
+  mongodb:
+    image: mongo:latest
+    command: mongod --setParameter enableLocalhostAuthBypass=1
+    container_name: mongodb
+    hostname: mongodb  # Explicit hostname
+    networks:
+      - kafka-network
+    environment:
+      MONGO_INITDB_DATABASE: user_registeration_db
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+    volumes:
+      - mongodb_data:/data/db
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+networks:
+  kafka-network:
+    driver: bridge
+    name: kafka-network  # Explicit network naming
+    attachable: true
+
+volumes:
+  mongodb_data: {}  # MongoDB volume

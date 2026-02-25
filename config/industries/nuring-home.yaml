@@ -1,0 +1,20 @@
+name: nursing_home
+verification_methods:
+  - email
+  - sms
+mandatory_fields:
+  - name: resident_id
+    type: string
+    min_length: 5
+    max_length: 20
+  - name: emergency_contact
+    type: string
+    format: phone
+optional_fields:
+  - name: medical_history_access
+    type: boolean
+    default: false
+  - name: preferred_language
+    type: string
+    enum: [en, es, fr]
+    default: en

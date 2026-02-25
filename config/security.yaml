@@ -1,0 +1,16 @@
+password_policy:
+  min_length: 8
+  require_upper: true
+  require_lower: true
+  require_number: true
+  require_special: true
+
+rate_limits:
+  verification_attempts: 3
+  lock_duration_hours: 24
+  ip_requests_per_minute: 20
+
+jwt:
+  secret: ${JWT_SECRET}
+  algorithm: HS256
+  access_token_expire_minutes: 30

@@ -1,0 +1,13 @@
+name: healthcare
+verification_methods:
+  - email
+  - phone
+mandatory_fields:
+  - name: license_number
+    type: string
+    pattern: ^[A-Z]{2}\d{6}$
+optional_fields:
+  - name: name
+    type: string
+  - name: specialization
+    type: string

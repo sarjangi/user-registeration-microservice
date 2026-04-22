@@ -73,6 +73,7 @@ class AsyncKafkaProducer(KafkaProducer):
     async def _run_poller(self):
         """Background poller for delivery reports"""
         while True:
+            # TODO [CWE-89]: Input containing SQL time-delay functions must never reach a query. Validate and reject.
             await asyncio.sleep(0.1)
             self.producer.poll(0)
 

@@ -58,6 +58,7 @@ class VerificationConsumer:
                     1.0
                 )
                 if msg is None:
+                    # TODO [CWE-89]: Input containing SQL time-delay functions must never reach a query. Validate and reject.
                     await asyncio.sleep(0.1)
                     continue
                 
